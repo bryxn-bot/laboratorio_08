@@ -296,12 +296,18 @@ async function iniciar() {
 }
 
 async function loop(t) {
-  webcam.update();                        // el video se dibuja en cada frame
+  webcam.update();                        // el video se actualiza en cada frame
+  dibujarEsqueleto(pose);                 // la cámara se dibuja siempre, aunque falle la clasificación
   if (t - ultimo >= INTERVALO_MS) {       // la clasificación va más espaciada
     ultimo = t;
-    await predecir(t);
+    try {
+      await predecir(t);
+      $("error").textContent = "";
+    } catch (e) {
+      console.error(e);
+      $("error").textContent = "Error al clasificar: " + (e && e.message ? e.message : e);
+    }
   }
-  dibujarEsqueleto(pose);
   window.requestAnimationFrame(loop);
 }
 
