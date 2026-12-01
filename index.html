@@ -164,7 +164,7 @@ footer { text-align: center; margin-top: 24px; font-size: 11px; color: var(--gri
   <main class="grid">
     <section class="card" aria-label="Cámara">
       <div class="meta mono" id="meta">
-        <span><i class="punto"></i>POSENET · 17 PUNTOS</span>
+        <span id="tipoModelo"><i class="punto"></i>POSENET · 17 PUNTOS</span>
         <span id="motor">-- · -- ms</span>
       </div>
       <div class="visor" id="visor">
@@ -219,6 +219,7 @@ footer { text-align: center; margin-top: 24px; font-size: 11px; color: var(--gri
 <!-- Librerías de TensorFlow.js y Teachable Machine Pose -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
 
 <script>
 const URL_MODELO = "./my_pose_model/";
@@ -232,6 +233,7 @@ const KW_AUSENTE = ["ausent", "pausa", "nadie", "vacío", "vacio", "fondo", "emp
 const KW_MALA = ["mala", "mal ", "incorrecta", "encorvad", "joroba", "slouch", "bad"];
 
 let model, webcam, ctx, maxPredictions, pose = null;
+let esPose = true;             // se detecta solo según el metadata.json del modelo
 let alertas = 0, ultimo = 0, ultimoTick = 0;
 let malaDesde = null, ultimaMala = 0, alertado = false;
 let msPresente = 0, msBuena = 0;
@@ -254,13 +256,17 @@ async function iniciar() {
   $("error").textContent = "";
 
   try {
-    // 1. Cargar modelo de posturas
-    model = await tmPose.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
+    // 1. Detectar si el modelo exportado es de Pose o de Imagen y cargarlo
+    const meta = await (await fetch(URL_MODELO + "metadata.json")).json();
+    esPose = String(meta.packageName || "").toLowerCase().includes("pose");
+    const lib = esPose ? tmPose : tmImage;
+    model = await lib.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
     maxPredictions = model.getTotalClasses();
+    if (!esPose) $("tipoModelo").innerHTML = '<i class="punto"></i>MODELO DE IMAGEN';
 
     // 2. Configurar cámara web (400x400, espejo activado)
     const size = 400;
-    webcam = new tmPose.Webcam(size, size, true);
+    webcam = new lib.Webcam(size, size, true);
     await webcam.setup();
     await webcam.play();
 
@@ -313,9 +319,14 @@ async function loop(t) {
 
 async function predecir(ahora) {
   const t0 = performance.now();
-  const res = await model.estimatePose(webcam.canvas);
-  pose = res.pose;
-  const prediccion = await model.predict(res.posenetOutput);
+  let prediccion;
+  if (esPose) {
+    const res = await model.estimatePose(webcam.canvas);
+    pose = res.pose;
+    prediccion = await model.predict(res.posenetOutput);
+  } else {
+    prediccion = await model.predict(webcam.canvas);
+  }
   $("motor").textContent = tf.getBackend() + " · " + Math.round(performance.now() - t0) + " ms";
 
   // Clase con mayor probabilidad
