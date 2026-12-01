@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monitor de Ergonomía ML - SENATI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --fondo: #0b1220;
+  --tarjeta: #131c2e;
+  --borde: #243049;
+  --texto: #e8edf6;
+  --gris: #8a97ad;
+  --cian: #3dd6f5;
+  --ambar: #ffb627;
+  --rojo: #ff4d5e;
+  --verde: #2ee59d;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  font-family: "Chakra Petch", "Segoe UI", Arial, sans-serif;
+  color: var(--texto);
+  background-color: var(--fondo);
+  background-image:
+    linear-gradient(rgba(61,214,245,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61,214,245,.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+  min-height: 100vh;
+  padding: 26px 20px 34px;
+}
+.mono { font-family: "JetBrains Mono", Consolas, monospace; }
+.app { max-width: 1000px; margin: 0 auto; position: relative; }
+
+/* Destello de alerta en todo el borde de la pantalla */
+.app::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+  box-shadow: inset 0 0 0 0 rgba(255,77,94,0); transition: box-shadow .3s;
+}
+.app[data-e="rojo"]::before { animation: alerta 1.1s infinite; }
+@keyframes alerta {
+  0%, 100% { box-shadow: inset 0 0 40px 2px rgba(255,77,94,.15); }
+  50% { box-shadow: inset 0 0 90px 10px rgba(255,77,94,.45); }
+}
+
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.sup { font-size: 11px; color: var(--cian); letter-spacing: .12em; margin-bottom: 8px; }
+h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 700; letter-spacing: -.01em; line-height: 1.05; }
+h1 span { color: var(--cian); text-shadow: 0 0 18px rgba(61,214,245,.55); }
+.sistema { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--gris); }
+.sistema b { color: var(--texto); font-weight: 700; }
+.pildora { display: flex; gap: 6px; padding: 8px 12px; border: 1px solid var(--borde); border-radius: 99px; background: var(--tarjeta); }
+.pildora i { width: 10px; height: 10px; border-radius: 50%; background: #2a3550; }
+.l-r { --c: var(--rojo); } .l-a { --c: var(--ambar); } .l-v { --c: var(--verde); }
+.app[data-e="rojo"] .pildora .l-r, .app[data-e="amarillo"] .pildora .l-a, .app[data-e="verde"] .pildora .l-v { background: var(--c); box-shadow: 0 0 10px var(--c); }
+
+.grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; align-items: start; }
+.col { display: grid; gap: 20px; }
+.card {
+  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px; padding: 18px;
+  box-shadow: 0 0 0 1px rgba(61,214,245,.03), 0 12px 30px rgba(0,0,0,.35);
+}
+.rot { font-size: 10.5px; color: var(--cian); letter-spacing: .14em; margin-bottom: 12px; }
+
+/* Cámara */
+.meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--gris); margin-bottom: 10px; }
+.punto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gris); margin-right: 6px; }
+.on .punto { background: var(--rojo); box-shadow: 0 0 8px var(--rojo); animation: pulso 1.2s infinite; }
+@keyframes pulso { 50% { opacity: .3; } }
+.visor { position: relative; aspect-ratio: 1; border-radius: 10px; background: #060b14; border: 1px solid var(--borde); overflow: hidden; display: grid; place-items: center; }
+#canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vacio { position: absolute; color: var(--gris); font-size: 14px; text-align: center; padding: 24px; line-height: 1.5; }
+.activo .vacio { display: none; }
+.esq { position: absolute; width: 28px; height: 28px; border: 2px solid var(--cian); filter: drop-shadow(0 0 4px var(--cian)); pointer-events: none; z-index: 2; }
+.a { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+.b { top: 10px; right: 10px; border-left: 0; border-bottom: 0; }
+.c { bottom: 10px; left: 10px; border-right: 0; border-top: 0; }
+.d { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
+.scan { display: none; position: absolute; left: 0; right: 0; top: 0; height: 60px; z-index: 1; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(61,214,245,.16)); border-bottom: 1px solid rgba(61,214,245,.5);
+  animation: barrido 4s linear infinite; }
+.activo .scan { display: block; }
+@keyframes barrido { from { transform: translateY(-60px); } to { transform: translateY(100cqh); } }
+.visor { container-type: size; }
+
+#btnIniciar {
+  width: 100%; margin-top: 14px; padding: 14px; border-radius: 10px; cursor: pointer;
+  font: 700 15px "Chakra Petch", Arial, sans-serif; letter-spacing: .04em;
+  background: var(--cian); color: #04222b; border: 0; box-shadow: 0 0 20px rgba(61,214,245,.35);
+}
+#btnIniciar:hover:not(:disabled) { background: #7be6fa; }
+#btnIniciar:focus-visible, .sw input:focus-visible + .pista { outline: 3px solid #fff; outline-offset: 2px; }
+#btnIniciar:disabled { background: #1c2740; color: var(--gris); box-shadow: none; border: 1px solid var(--borde); cursor: default; }
+#error { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--rojo); }
+#error:empty { display: none; }
+
+/* Estado + semáforo */
+.estado { display: flex; gap: 20px; align-items: center; }
+.semaforo { display: grid; gap: 9px; background: #080d18; border: 1px solid var(--borde); padding: 12px; border-radius: 14px; flex: none; }
+.luz { width: 34px; height: 34px; border-radius: 50%; background: #1a2338; transition: background .2s, box-shadow .2s; }
+.app[data-e="rojo"] .luz.l-r, .app[data-e="amarillo"] .luz.l-a, .app[data-e="verde"] .luz.l-v { background: var(--c); box-shadow: 0 0 22px var(--c), 0 0 4px var(--c) inset; }
+.app[data-e="amarillo"][data-alerta="pend"] .luz.l-a { animation: pulso .8s infinite; }
+.estado > div:last-child { flex: 1; min-width: 0; }
+#nombre { font-size: clamp(22px, 3.4vw, 30px); font-weight: 700; line-height: 1.1; margin-bottom: 12px; }
+.app[data-e="rojo"] #nombre { color: var(--rojo); text-shadow: 0 0 14px rgba(255,77,94,.5); }
+.app[data-e="verde"] #nombre { color: var(--verde); text-shadow: 0 0 14px rgba(46,229,157,.4); }
+.prog { height: 6px; background: #1c2740; border-radius: 3px; overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: var(--ambar); box-shadow: 0 0 10px var(--ambar); transition: width .15s linear; }
+.app[data-e="rojo"] .prog i { background: var(--rojo); box-shadow: 0 0 10px var(--rojo); }
+#nota { font-size: 12px; color: var(--gris); margin-top: 10px; line-height: 1.4; font-family: "JetBrains Mono", Consolas, monospace; }
+
+/* Probabilidades */
+.fila { margin-bottom: 14px; }
+.fila:last-child { margin-bottom: 0; }
+.fila .t { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--gris); }
+.fila .t span:last-child { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 400; }
+.fila .bar { height: 7px; background: #1c2740; border-radius: 4px; margin-top: 6px; overflow: hidden; }
+.fila .bar i { display: block; height: 100%; width: 0; background: #3a4a6b; transition: width .15s; }
+.fila.top .t { color: var(--texto); }
+.fila.top .bar i { background: var(--ambar); box-shadow: 0 0 10px var(--ambar); }
+.fila.top.mala .bar i { background: var(--rojo); box-shadow: 0 0 10px var(--rojo); }
+.fila.top.correcta .bar i { background: var(--verde); box-shadow: 0 0 10px var(--verde); }
+#vacioProb { font-size: 13px; color: var(--gris); }
+
+/* Alertas */
+.alertas { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.cuenta { display: flex; align-items: center; gap: 12px; }
+#contadorAlertas { font-size: 56px; font-weight: 700; line-height: 1; color: var(--texto); }
+.app[data-e="rojo"] #contadorAlertas { color: var(--rojo); text-shadow: 0 0 16px rgba(255,77,94,.6); }
+.cuenta small { font-size: 12px; color: var(--gris); line-height: 1.25; }
+.sw { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sw input { position: absolute; opacity: 0; }
+.pista { width: 44px; height: 26px; background: #2a3550; border-radius: 99px; position: relative; transition: background .2s; flex: none; }
+.pista::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--texto); transition: transform .2s; }
+.sw input:checked + .pista { background: var(--cian); box-shadow: 0 0 12px rgba(61,214,245,.5); }
+.sw input:checked + .pista::after { transform: translateX(18px); background: #04222b; }
+.sesion { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); font-size: 12px; color: var(--gris); }
+.sesion b { color: var(--texto); font-family: "JetBrains Mono", Consolas, monospace; }
+#reiniciar { background: none; border: 1px solid var(--borde); border-radius: 6px; padding: 5px 10px; font: 600 12px "Chakra Petch", Arial, sans-serif; color: var(--gris); cursor: pointer; }
+#reiniciar:hover { color: var(--texto); border-color: var(--cian); }
+
+footer { text-align: center; margin-top: 24px; font-size: 11px; color: var(--gris); }
+
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-e="amarillo" data-alerta="">
+  <header>
+    <div>
+      <div class="sup mono">LAB 07 · TEACHABLE MACHINE POSE</div>
+      <h1>Monitor de Ergonomía <span>ML</span></h1>
+    </div>
+    <div class="sistema mono">
+      <span>SISTEMA <b id="sis">EN ESPERA</b></span>
+      <span id="reloj">--:--:--</span>
+      <div class="pildora" aria-hidden="true"><i class="l-r"></i><i class="l-a"></i><i class="l-v"></i></div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card" aria-label="Cámara">
+      <div class="meta mono" id="meta">
+        <span><i class="punto"></i>POSENET · 17 PUNTOS</span>
+        <span id="motor">-- · -- ms</span>
+      </div>
+      <div class="visor" id="visor">
+        <canvas id="canvas" width="400" height="400"></canvas>
+        <p class="vacio">Pulsa «Iniciar monitoreo»<br>y siéntate frente a la cámara.</p>
+        <span class="scan"></span>
+        <span class="esq a"></span><span class="esq b"></span><span class="esq c"></span><span class="esq d"></span>
+      </div>
+      <button id="btnIniciar" type="button" onclick="iniciar()">Iniciar monitoreo</button>
+      <div id="error" role="alert"></div>
+    </section>
+
+    <div class="col">
+      <section class="card estado" aria-live="polite">
+        <div class="semaforo" aria-hidden="true"><i class="luz l-r"></i><i class="luz l-a"></i><i class="luz l-v"></i></div>
+        <div>
+          <div class="rot mono">ESTADO</div>
+          <div id="estado"><div id="nombre">Esperando inicio…</div></div>
+          <div class="prog"><i id="progreso"></i></div>
+          <p id="nota">La alerta se activa tras 3 s seguidos de mala postura.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="rot mono">PROBABILIDADES</div>
+        <div id="metricas"><p id="vacioProb">Las probabilidades aparecerán al iniciar.</p></div>
+      </section>
+
+      <section class="card">
+        <div class="alertas">
+          <div class="cuenta">
+            <span id="contadorAlertas">0</span>
+            <small>alertas de<br>mala postura</small>
+          </div>
+          <label class="sw">
+            <input type="checkbox" id="voz" checked>
+            <span class="pista"></span>
+            Alerta por voz
+          </label>
+        </div>
+        <div class="sesion">
+          <span>Postura correcta: <b id="pctBuena">--</b> del tiempo presente</span>
+          <button id="reiniciar" type="button">Reiniciar sesión</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="mono">Procesado en tu navegador · ningún video sale de tu PC</footer>
+</div>
+
+<!-- Librerías de TensorFlow.js y Teachable Machine Pose -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+
+<script>
+const URL_MODELO = "./my_pose_model/";
+const SEGUNDOS_ALERTA = 3;     // mala postura continua antes de alertar
+const CONF_MIN = 0.7;          // probabilidad mínima para considerar una clase
+const INTERVALO_MS = 120;      // cada cuánto se clasifica la postura
+const GRACIA_MS = 600;         // tolerancia a parpadeos de la detección
+
+// Palabras clave para entender tus clases. Ajústalas a los nombres de tu modelo.
+const KW_AUSENTE = ["ausent", "pausa", "nadie", "vacío", "vacio", "fondo", "empty", "none"];
+const KW_MALA = ["mala", "mal ", "incorrecta", "encorvad", "joroba", "slouch", "bad"];
+
+let model, webcam, ctx, maxPredictions, pose = null;
+let alertas = 0, ultimo = 0, ultimoTick = 0;
+let malaDesde = null, ultimaMala = 0, alertado = false;
+let msPresente = 0, msBuena = 0;
+const $ = (id) => document.getElementById(id);
+
+// Reloj del encabezado
+setInterval(() => { $("reloj").textContent = new Date().toLocaleTimeString("es-PE", { hour12: false }); }, 1000);
+
+function tipoDeClase(nombre) {
+  const t = nombre.toLowerCase() + " ";
+  if (KW_AUSENTE.some((k) => t.includes(k))) return "ausente";
+  if (KW_MALA.some((k) => t.includes(k))) return "mala";
+  return "correcta";
+}
+
+async function iniciar() {
+  const btn = $("btnIniciar");
+  btn.disabled = true;
+  btn.textContent = "Cargando modelo…";
+  $("error").textContent = "";
+
+  try {
+    // 1. Cargar modelo de posturas
+    model = await tmPose.load(URL_MODELO + "model.json", URL_MODELO + "metadata.json");
+    maxPredictions = model.getTotalClasses();
+
+    // 2. Configurar cámara web (400x400, espejo activado)
+    const size = 400;
+    webcam = new tmPose.Webcam(size, size, true);
+    await webcam.setup();
+    await webcam.play();
+
+    // 3. Canvas para video y esqueleto
+    const canvas = $("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    ctx = canvas.getContext("2d");
+
+    // 4. Filas de probabilidades según las clases del modelo
+    $("metricas").innerHTML = "";
+    model.getClassLabels().forEach((n, i) => {
+      const fila = document.createElement("div");
+      fila.className = "fila " + tipoDeClase(n);
+      fila.id = "fila-" + i;
+      fila.innerHTML = '<div class="t"><span></span><span>0.0%</span></div><div class="bar"><i></i></div>';
+      fila.querySelector(".t span").textContent = n;
+      $("metricas").appendChild(fila);
+    });
+
+    $("visor").classList.add("activo");
+    $("meta").classList.add("on");
+    $("sis").textContent = "ACTIVO";
+    $("motor").textContent = tf.getBackend();
+    btn.textContent = "Monitoreo activo";
+    window.requestAnimationFrame(loop);
+  } catch (error) {
+    console.error(error);
+    $("error").textContent = "Error: " + error.message + " (revisa la consola con F12 y que uses un servidor local)";
+    btn.disabled = false;
+    btn.textContent = "Reintentar";
+  }
+}
+
+async function loop(t) {
+  webcam.update();                        // el video se dibuja en cada frame
+  if (t - ultimo >= INTERVALO_MS) {       // la clasificación va más espaciada
+    ultimo = t;
+    await predecir(t);
+  }
+  dibujarEsqueleto(pose);
+  window.requestAnimationFrame(loop);
+}
+
+async function predecir(ahora) {
+  const t0 = performance.now();
+  const res = await model.estimatePose(webcam.canvas);
+  pose = res.pose;
+  const prediccion = await model.predict(res.posenetOutput);
+  $("motor").textContent = tf.getBackend() + " · " + Math.round(performance.now() - t0) + " ms";
+
+  // Clase con mayor probabilidad
+  let mejor = 0;
+  prediccion.forEach((p, i) => { if (p.probability > prediccion[mejor].probability) mejor = i; });
+
+  // Barras de probabilidad
+  prediccion.forEach((p, i) => {
+    const fila = $("fila-" + i);
+    const pct = p.probability * 100;
+    fila.querySelector(".t span:last-child").textContent = pct.toFixed(1) + "%";
+    fila.querySelector(".bar i").style.width = pct + "%";
+    fila.classList.toggle("top", i === mejor);
+  });
+
+  const tipo = prediccion[mejor].probability >= CONF_MIN ? tipoDeClase(prediccion[mejor].className) : "ausente";
+  const dt = ultimoTick ? Math.min(ahora - ultimoTick, 500) : 0;
+  ultimoTick = ahora;
+  actualizarSesion(tipo, dt);
+  actualizarEstado(tipo, ahora);
+}
+
+function actualizarEstado(tipo, ahora) {
+  const app = $("app");
+  const nombre = $("nombre"), nota = $("nota"), prog = $("progreso");
+  let luz = "amarillo", alerta = "";
+
+  if (tipo === "mala") {
+    ultimaMala = ahora;
+    if (malaDesde === null) malaDesde = ahora;
+    const seg = (ahora - malaDesde) / 1000;
+    prog.style.width = Math.min(seg / SEGUNDOS_ALERTA, 1) * 100 + "%";
+    nombre.textContent = "Mala postura";
+
+    if (seg >= SEGUNDOS_ALERTA) {
+      luz = "rojo";
+      nota.textContent = "Alerta emitida. Endereza la espalda para reiniciar.";
+      if (!alertado) {
+        alertado = true;
+        alertas++;
+        $("contadorAlertas").textContent = alertas;
+        hablar();
+      }
+    } else {
+      alerta = "pend";
+      nota.textContent = "Alerta en " + Math.ceil(SEGUNDOS_ALERTA - seg) + " s si no corriges.";
+    }
+  } else {
+    // pequeña tolerancia para que un parpadeo del modelo no reinicie el conteo
+    if (ahora - ultimaMala > GRACIA_MS) { malaDesde = null; alertado = false; prog.style.width = "0"; }
+    if (tipo === "correcta") {
+      luz = "verde";
+      nombre.textContent = "Postura correcta";
+      nota.textContent = "Postura dentro de lo esperado.";
+    } else {
+      nombre.textContent = "Ausente / en pausa";
+      nota.textContent = "No se detecta a nadie frente a la cámara. Monitoreo en pausa.";
+    }
+  }
+  app.dataset.e = luz;
+  app.dataset.alerta = alerta;
+}
+
+function actualizarSesion(tipo, dt) {
+  if (tipo !== "ausente") msPresente += dt;
+  if (tipo === "correcta") msBuena += dt;
+  $("pctBuena").textContent = msPresente > 0 ? Math.round((msBuena / msPresente) * 100) + " %" : "--";
+}
+
+function hablar() {
+  if (!$("voz").checked || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance("Corrige tu postura");
+  u.lang = "es-ES";
+  speechSynthesis.speak(u);
+}
+
+$("reiniciar").addEventListener("click", () => {
+  alertas = 0; msPresente = 0; msBuena = 0; malaDesde = null; alertado = false;
+  $("contadorAlertas").textContent = "0";
+  $("pctBuena").textContent = "--";
+});
+
+// Dibujar cámara y esqueleto PoseNet
+function dibujarEsqueleto(p) {
+  if (webcam && webcam.canvas) {
+    ctx.drawImage(webcam.canvas, 0, 0);
+    if (p) {
+      const minConfianza = 0.5;
+      tmPose.drawKeypoints(p.keypoints, minConfianza, ctx);
+      tmPose.drawSkeleton(p.keypoints, minConfianza, ctx);
+    }
+  }
+}
+</script>
+</body>
+</html>
